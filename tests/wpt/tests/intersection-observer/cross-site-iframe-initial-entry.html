@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Initial IntersectionObserver entries in iframes</title>
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/#update-intersection-observations-algo">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/intersection-observer-test-utils.js"></script>
+<body>
+<script>
+const crossSite = get_host_info().HTTP_NOTSAMESITE_ORIGIN;
+for (const [origin, style, expected] of [
+  [crossSite, "display: block", true],
+  [crossSite, "display: none", false],
+  [location.origin, "visibility: hidden", true],
+  [crossSite, "visibility: hidden", true],
+]) {
+  const site = origin === location.origin ? "same-origin" : "cross-site";
+  promise_test(async t => {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = style;
+    t.add_cleanup(() => frame.remove());
+    const states = [];
+    const firstEntry = new Promise(resolve => {
+      const listener = event => {
+        if (event.source !== frame.contentWindow || event.origin !== origin)
+          return;
+        states.push(...event.data);
+        resolve();
+      };
+      window.addEventListener("message", listener);
+      t.add_cleanup(() => window.removeEventListener("message", listener));
+    });
+    frame.src = origin + "/intersection-observer/resources/cross-site-iframe-initial-entry.html";
+    document.body.prepend(frame);
+    await firstEntry;
+    // Catch a late correction from false to true.
+    await waitForNotification(t);
+    await waitForNotification(t);
+    assert_array_equals(states, [expected]);
+  }, `A ${site} iframe with ${style} reports exactly one initial entry`);
+}
+</script>

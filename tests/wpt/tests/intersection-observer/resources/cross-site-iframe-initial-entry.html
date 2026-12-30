@@ -1,0 +1,8 @@
+<!doctype html>
+<div id="target" style="width: 20px; height: 20px"></div>
+<script>
+const observer = new IntersectionObserver(entries => {
+  parent.postMessage(entries.map(entry => entry.isIntersecting), "*");
+});
+observer.observe(document.getElementById("target"));
+</script>
