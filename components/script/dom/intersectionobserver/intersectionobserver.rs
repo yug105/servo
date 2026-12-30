@@ -1012,6 +1012,8 @@ fn compute_the_intersection(
     // TODO: We should store the product sum of transformation matrices instead. But this should be enough to handle
     // scrolling, simple translation, and offset from containing block.
     let mut total_inter_document_offset = Vector2D::zero();
+    // Stop scrollMargin at the first cross-origin boundary, even in A > B > A.
+    let mut apply_scroll_margin = true;
 
     // > 3. While container is not root:
     while container != *root {
@@ -1028,6 +1030,11 @@ fn compute_the_intersection(
                     ));
 
                     intersection_rect = intersect_rectangle(&intersection_rect, &viewport_rect)?;
+
+                    apply_scroll_margin = apply_scroll_margin &&
+                        containing_document
+                            .origin()
+                            .same_origin_domain(&frame_container.owner_document().origin());
 
                     let current_offset = frame_container
                         .upcast::<Node>()
@@ -1064,16 +1071,17 @@ fn compute_the_intersection(
                 .upcast::<Node>()
                 .padding_box_without_reflow()
         {
-            let container_padding_box =
-                if containing_element.establishes_scroll_container_without_reflow() {
-                    let margin = IntersectionObserver::resolve_percentages_with_basis(
-                        scroll_margin,
-                        container_padding_box,
-                    );
-                    container_padding_box.outer_rect(margin)
-                } else {
-                    container_padding_box
-                };
+            let container_padding_box = if apply_scroll_margin &&
+                containing_element.establishes_scroll_container_without_reflow()
+            {
+                let margin = IntersectionObserver::resolve_percentages_with_basis(
+                    scroll_margin,
+                    container_padding_box,
+                );
+                container_padding_box.outer_rect(margin)
+            } else {
+                container_padding_box
+            };
 
             intersection_rect = intersect_rectangle(&intersection_rect, &container_padding_box)?;
         }
