@@ -1,0 +1,30 @@
+<!doctype html>
+<style>
+  body { margin: 0 }
+  #scroller { overflow: auto; height: 100px }
+  #spacer { height: 150px }
+  #target { height: 10px }
+</style>
+<div id="scroller"><div id="spacer"></div><div id="target"></div></div>
+<script>
+function observe(scrollMargin) {
+  return new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      resolve(entry);
+    }, { scrollMargin });
+    observer.observe(document.getElementById("target"));
+  });
+}
+
+window.addEventListener("message", async event => {
+  if (event.source !== parent || event.data !== "observe")
+    return;
+  const [before, after] = await Promise.all([observe("0px"), observe("60px")]);
+  parent.postMessage({
+    withoutMargin: before.isIntersecting,
+    withMargin: after.isIntersecting,
+    hasRootBounds: after.rootBounds !== null,
+  }, event.origin);
+});
+</script>

@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>IntersectionObserver scrollMargin inside a child frame</title>
+<link rel="help" href="https://w3c.github.io/IntersectionObserver/#apply-scroll-margin-to-a-scrollport">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="resources/intersection-observer-test-utils.js"></script>
+<body>
+<script>
+const hosts = get_host_info();
+for (const [name, origin] of [
+  ["same-origin", location.origin],
+  ["same-site cross-origin", hosts.HTTP_REMOTE_ORIGIN],
+  ["cross-site", hosts.HTTP_NOTSAMESITE_ORIGIN],
+]) {
+  promise_test(async t => {
+    const frame = document.createElement("iframe");
+    frame.height = 200;
+    frame.style.display = "block";
+    t.add_cleanup(() => frame.remove());
+    const result = new Promise(resolve => {
+      const listener = event => {
+        if (event.source === frame.contentWindow && event.origin === origin)
+          resolve(event.data);
+      };
+      window.addEventListener("message", listener);
+      t.add_cleanup(() => window.removeEventListener("message", listener));
+    });
+    const loaded = new Promise(resolve => frame.onload = resolve);
+    frame.src = origin + "/intersection-observer/resources/scroll-margin-in-child-frame.html";
+    document.body.prepend(frame);
+    await loaded;
+    // Let the parent lay out the new frame before measuring its inner scroller.
+    await waitForNotification(t);
+    frame.contentWindow.postMessage("observe", origin);
+    const { withoutMargin, withMargin, hasRootBounds } = await result;
+    assert_false(withoutMargin, "The scroller clips the target without a margin");
+    assert_true(withMargin, "The target is inside the expanded scrollport");
+    assert_equals(hasRootBounds, origin === location.origin, "Root bounds exposure");
+  }, `scrollMargin applies to a scroller inside a ${name} iframe`);
+}
+</script>
