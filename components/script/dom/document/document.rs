@@ -422,6 +422,8 @@ bitflags! {
         /// one more rendering update possibility after this happens, so that any potential screenshot
         /// reflects the up-to-date contents.
         const FontReadyPromiseFulfilled = 1 << 2;
+        /// Paint reported a change in clipping by ancestor frames.
+        const ViewportIntersectionChanged = 1 << 3;
     }
 }
 
@@ -3830,6 +3832,10 @@ impl Document {
         true
     }
 
+    pub(crate) fn has_intersection_observers(&self) -> bool {
+        !self.intersection_observers.borrow().is_empty()
+    }
+
     /// Add an [`IntersectionObserver`] to the [`Document`], to be processed in the [`Document`]'s event loop.
     /// <https://github.com/w3c/IntersectionObserver/issues/525>
     pub(crate) fn add_intersection_observer(&self, intersection_observer: &IntersectionObserver) {
@@ -3883,7 +3889,7 @@ impl Document {
         cx: &mut JSContext,
         time: CrossProcessInstant,
     ) {
-        if self.intersection_observers.borrow().is_empty() {
+        if !self.has_intersection_observers() {
             return;
         }
         // Ensure that any layout changes are flushed for subsequent queries.

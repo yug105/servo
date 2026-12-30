@@ -63,7 +63,7 @@ use stylo_atoms::Atom;
 #[cfg(feature = "webgpu")]
 use webgpu_traits::WebGPUMsg;
 use webrender_api::ImageKey;
-use webrender_api::units::DevicePixel;
+use webrender_api::units::{DevicePixel, LayoutRect};
 
 /// A representation of the `WebView` state that is kept in each `EventLoop`
 /// and in the `Constellation`.
@@ -325,6 +325,8 @@ pub enum ScriptThreadMessage {
     /// `Paint` scrolled and is updating the scroll states of the nodes in the given
     /// pipeline via the Constellation.
     SetScrollStates(PipelineId, ScrollStateUpdate),
+    /// Portion of a nested viewport visible through its ancestors, in child CSS pixels.
+    SetViewportIntersection(PipelineId, Option<LayoutRect>),
     /// Evaluate the given JavaScript and return a result via a corresponding message
     /// to the Constellation.
     EvaluateJavaScript(WebViewId, PipelineId, JavaScriptEvaluationId, String),

@@ -380,6 +380,10 @@ pub(crate) struct Window {
     #[no_trace]
     viewport_details: Cell<ViewportDetails>,
 
+    /// None until Paint reports the first intersection. Some(None) means fully clipped.
+    #[no_trace]
+    viewport_intersection: Cell<Option<Option<Rect<f32, CSSPixel>>>>,
+
     /// A handle for communicating messages to the bluetooth thread.
     #[no_trace]
     #[cfg(feature = "bluetooth")]
@@ -3670,6 +3674,14 @@ impl Window {
         )
     }
 
+    pub(crate) fn set_viewport_intersection(&self, rect: Option<Rect<f32, CSSPixel>>) {
+        self.viewport_intersection.set(Some(rect));
+    }
+
+    pub(crate) fn viewport_intersection(&self) -> Option<Option<Rect<f32, CSSPixel>>> {
+        self.viewport_intersection.get()
+    }
+
     /// Handle a potential change to the [`ViewportDetails`] of this [`Window`],
     /// triggering a reflow if any change occurred.
     pub(crate) fn set_viewport_details(&self, viewport_details: ViewportDetails) {
@@ -4389,6 +4401,7 @@ impl Window {
             unhandled_resize_event: Default::default(),
             viewport_details_at_last_resize_steps: Cell::new(viewport_details),
             viewport_details: Cell::new(viewport_details),
+            viewport_intersection: Cell::new(None),
             layout_blocker: Cell::new(LayoutBlocker::WaitingForParse),
             current_state: Cell::new(WindowState::Alive),
             #[cfg(feature = "devtools")]

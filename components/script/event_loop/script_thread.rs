@@ -139,7 +139,9 @@ use crate::dom::customelementregistry::{
     CallbackReaction, CustomElementDefinition, CustomElementReactionStack,
 };
 use crate::dom::document::focus::FocusableArea;
-use crate::dom::document::{AbortReason, Document, HasBrowsingContext, IsHTMLDocument};
+use crate::dom::document::{
+    AbortReason, Document, HasBrowsingContext, IsHTMLDocument, RenderingUpdateReason,
+};
 use crate::dom::element::Element;
 use crate::dom::globalscope::GlobalScope;
 use crate::dom::html::htmliframeelement::{HTMLIFrameElement, IframeContext, ProcessingMode};
@@ -2010,6 +2012,20 @@ impl ScriptThread {
             msg @ ScriptThreadMessage::SpawnPipeline(..) |
             msg @ ScriptThreadMessage::ExitScriptThread => {
                 panic!("should have handled {:?} already", msg)
+            },
+            ScriptThreadMessage::SetViewportIntersection(id, rect) => {
+                if let Some(document) = self.documents.borrow().find_document(id) {
+                    document
+                        .window()
+                        .set_viewport_intersection(rect.map(|r| r.to_rect().cast_unit()));
+                    if document.has_intersection_observers() {
+                        document.add_rendering_update_reason(
+                            RenderingUpdateReason::ViewportIntersectionChanged,
+                        );
+                        // Waiting for the IPC timer can put the child a frame behind its parent.
+                        self.set_needs_rendering_update();
+                    }
+                }
             },
             ScriptThreadMessage::SetScrollStates(pipeline_id, scroll_states) => {
                 self.handle_set_scroll_states(pipeline_id, scroll_states)
