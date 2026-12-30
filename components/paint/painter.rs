@@ -1005,6 +1005,7 @@ impl Painter {
             }],
         );
 
+        webview_renderer.update_viewport_intersections();
         self.generate_frame(&mut transaction, RenderReasons::APZ);
         self.send_transaction(transaction);
     }

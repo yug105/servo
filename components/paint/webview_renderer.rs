@@ -276,6 +276,7 @@ impl WebViewRenderer {
             return;
         };
 
+        self.update_viewport_intersections();
         let offsets = details.scroll_tree.scroll_offsets();
 
         // This might be true if we have not received a display list from the layout
