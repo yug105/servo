@@ -1119,6 +1119,11 @@ impl Painter {
             &self.web_content_animator,
         );
 
+        // Canvas image updates can delay frame generation, but not geometry updates.
+        if !details.children.is_empty() {
+            webview_renderer.update_viewport_intersections();
+        }
+
         let mut transaction = Transaction::new();
         let is_root_pipeline = Some(pipeline_id.into()) == webview_renderer.root_pipeline_id;
         if is_root_pipeline && old_scale != webview_renderer.device_pixels_per_page_pixel() {

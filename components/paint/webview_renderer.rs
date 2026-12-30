@@ -15,13 +15,13 @@ use embedder_traits::{
 use euclid::{Box2D, Rect, Scale, Size2D, Vector2D};
 use log::{debug, warn};
 use malloc_size_of::MallocSizeOf;
-use paint_api::display_list::ScrollType;
+use paint_api::display_list::{ScrollType, SpatialTreeNodeInfo};
 use paint_api::viewport_description::{
     DEFAULT_PAGE_ZOOM, MAX_PAGE_ZOOM, MIN_PAGE_ZOOM, ViewportDescription,
 };
 use paint_api::{PipelineExitSource, SendableFrameTree, WebViewTrait};
 use rustc_hash::FxHashMap;
-use servo_base::id::{PipelineId, WebViewId};
+use servo_base::id::{PipelineId, ScrollTreeNodeId, WebViewId};
 use servo_constellation_traits::{
     EmbedderToConstellationMessage, ScrollStateUpdate, WindowSizeType,
 };
@@ -29,8 +29,8 @@ use servo_geometry::{DeviceIndependentPixel, FastLayoutTransform, au_rect_to_f32
 use style_traits::CSSPixel;
 use webrender::RenderApi;
 use webrender_api::units::{
-    Au, DevicePixel, DevicePoint, DeviceRect, DeviceVector2D, LayoutTransform, LayoutVector2D,
-    RectExt,
+    Au, DevicePixel, DevicePoint, DeviceRect, DeviceVector2D, LayoutRect, LayoutTransform,
+    LayoutVector2D, RectExt,
 };
 use webrender_api::{DocumentId, ExternalScrollId, PropertyBindingKey, ScrollLocation};
 
@@ -264,6 +264,7 @@ impl WebViewRenderer {
         }
 
         self.set_frame_tree_on_pipeline_details(frame_tree, None);
+        self.update_viewport_intersections();
     }
 
     pub(crate) fn send_scroll_positions_to_layout_for_pipeline(
@@ -1253,6 +1254,81 @@ impl WebViewRenderer {
             .children
             .contains(&pipeline_id)
             .then_some((parent_id, parent))
+    }
+
+    pub(crate) fn update_viewport_intersections(&self) {
+        let Some(root) = self.root_pipeline_id else {
+            return;
+        };
+        let size = self.rect.size() / self.device_pixels_per_page_pixel_not_including_pinch_zoom();
+        self.update_child_intersections(root, Some(LayoutRect::from_size(size.cast_unit())));
+    }
+
+    fn update_child_intersections(&self, id: PipelineId, visible: Option<LayoutRect>) {
+        let Some(parent) = self.pipelines.get(&id) else {
+            return;
+        };
+        for &child_id in &parent.children {
+            let Some(child) = self.pipelines.get(&child_id) else {
+                continue;
+            };
+            // The frame tree can arrive before the parent lays out this child.
+            let Some(&geometry) = parent.iframes.get(&child_id.into()) else {
+                continue;
+            };
+            let intersection = visible.zip(geometry).and_then(|(viewport, (node, rect))| {
+                Self::iframe_intersection(parent, node, rect, viewport)
+            });
+            if child.last_viewport_intersection.replace(Some(intersection)) != Some(intersection) {
+                let _ = self.embedder_to_constellation_sender.send(
+                    EmbedderToConstellationMessage::SetViewportIntersection(child_id, intersection),
+                );
+            }
+            self.update_child_intersections(child_id, intersection);
+        }
+    }
+
+    fn iframe_intersection(
+        parent: &PipelineDetails,
+        spatial_id: ScrollTreeNodeId,
+        iframe: LayoutRect,
+        mut visible: LayoutRect,
+    ) -> Option<LayoutRect> {
+        let tree = &parent.scroll_tree;
+        // TODO(#35767): Account for overflow: clip, clip-path and rounded ancestor clips.
+        // Scrollports are fixed in their parent node's space, not in the scrolling content.
+        let mut current = Some(spatial_id);
+        while let Some(id) = current {
+            let node = tree.get_node(id);
+            current = node.parent;
+            if let SpatialTreeNodeInfo::Scroll(info) = &node.info {
+                let clip = if let Some(parent_id) = current {
+                    tree.cumulative_node_to_root_transform(parent_id)
+                        .to_transform()
+                        .outer_transformed_rect(&info.clip_rect.to_rect())?
+                        .to_box2d()
+                } else {
+                    info.clip_rect
+                };
+                visible = visible.intersection_unchecked(&clip);
+            }
+        }
+        // Edge contact counts as an intersection.
+        if visible.is_negative() {
+            return None;
+        }
+        let node_to_root = tree.cumulative_node_to_root_transform(spatial_id);
+        let transform = node_to_root.to_transform();
+        // TODO(#35767): Project the viewport onto the iframe's plane for 3D transforms.
+        if !transform.is_2d() {
+            return None;
+        }
+        let local = transform
+            .inverse()?
+            .outer_transformed_rect(&visible.to_rect())?
+            .to_box2d()
+            .intersection_unchecked(&iframe);
+        (!local.is_negative()).then(|| local.translate(-iframe.min.to_vector()))
     }
 
     /// Map a rectangle in pipeline viewport coordinates in the pipeline specified by the given

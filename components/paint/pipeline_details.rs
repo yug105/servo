@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 
 use euclid::Scale;
@@ -28,6 +29,9 @@ pub(crate) struct PipelineDetails {
 
     /// Maps child viewport coordinates into this pipeline for clipping and embedder controls.
     pub iframes: IFrameMap,
+
+    /// Outer None means no update has been sent; inner None means fully clipped.
+    pub last_viewport_intersection: Cell<Option<Option<LayoutRect>>>,
 
     /// Whether animations are running
     pub animations_running: bool,
@@ -92,6 +96,7 @@ impl PipelineDetails {
             parent_pipeline_id: None,
             children: Default::default(),
             iframes: Default::default(),
+            last_viewport_intersection: Cell::new(None),
             viewport_scale: None,
             animations_running: false,
             animation_callbacks_running: false,
