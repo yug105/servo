@@ -999,11 +999,6 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
     fn visit_iframe(&mut self, state: &TraversalState, fragment: &Arc<IFrameFragment>) {
         fragment.base.visit_fragment(self);
 
-        let style = fragment.style.borrow();
-        if style.get_inherited_box().visibility != Visibility::Visible {
-            return;
-        }
-
         let rect = fragment
             .base
             .rect()
@@ -1025,6 +1020,12 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
                 rect.translate(reference_frame_origin.to_vector()),
             ),
         );
+
+        // visibility:hidden suppresses painting, not intersection geometry.
+        let style = fragment.style.borrow();
+        if style.get_inherited_box().visibility != Visibility::Visible {
+            return;
+        }
 
         let common = self.common_properties(state, rect, &style);
         self.wr().push_iframe(
