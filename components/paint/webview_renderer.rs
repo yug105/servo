@@ -1120,6 +1120,7 @@ impl WebViewRenderer {
     }
 
     fn send_window_size_message(&self) {
+        self.update_viewport_intersections();
         // The device pixel ratio used by the style system should include the scale from page pixels
         // to device pixels, but not including any pinch zoom.
         let device_pixel_ratio = self.device_pixels_per_page_pixel_not_including_pinch_zoom();
