@@ -1268,7 +1268,7 @@ impl WebViewRenderer {
             else {
                 break;
             };
-            let Some((iframe_spatial_node, iframe_rect)) =
+            let Some(Some((iframe_spatial_node, iframe_rect))) =
                 parent_details.iframes.get(&(pipeline_id.into()))
             else {
                 break;

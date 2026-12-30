@@ -1015,10 +1015,10 @@ impl PaintTraversalHandler for DisplayListBuilder<'_> {
             .reference_frame_offset(state.spatial_id);
         self.paint_info.iframes.insert(
             pipeline_id,
-            (
+            Some((
                 state.spatial_id,
                 rect.translate(reference_frame_origin.to_vector()),
-            ),
+            )),
         );
 
         // visibility:hidden suppresses painting, not intersection geometry.

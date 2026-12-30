@@ -5,14 +5,13 @@
 use std::collections::VecDeque;
 
 use euclid::Scale;
-use paint_api::display_list::{PaintTimingInfo, ScrollTree};
+use paint_api::display_list::{IFrameMap, PaintTimingInfo, ScrollTree};
 use paint_api::{CompositionPipeline, PipelineExitSource};
-use rustc_hash::FxHashMap;
 use servo_base::Epoch;
-use servo_base::id::{ContainerTimingID, LCPCandidateID, PipelineId, ScrollTreeNodeId};
+use servo_base::id::{ContainerTimingID, LCPCandidateID, PipelineId};
 use style_traits::CSSPixel;
+use webrender_api::Epoch as WebRenderEpoch;
 use webrender_api::units::{DevicePixel, LayoutRect};
-use webrender_api::{Epoch as WebRenderEpoch, PipelineId as WebRenderPipelineId};
 
 use crate::painter::PaintMetricState;
 use crate::web_content_animation::PipelineAnimations;
@@ -27,10 +26,8 @@ pub(crate) struct PipelineDetails {
     /// The ids of the child pipelines for this pipeline.
     pub children: Vec<PipelineId>,
 
-    /// A map of `<iframe>` [`PipelineId`]s to their rectangle and containing [`ScrollTreeNodeId`].
-    /// This can be used to translate from coordinates within an `<iframe>` to root WebView
-    /// coordinates.
-    pub iframes: FxHashMap<WebRenderPipelineId, (ScrollTreeNodeId, LayoutRect)>,
+    /// Maps child viewport coordinates into this pipeline for clipping and embedder controls.
+    pub iframes: IFrameMap,
 
     /// Whether animations are running
     pub animations_running: bool,
@@ -113,7 +110,7 @@ impl PipelineDetails {
     pub(crate) fn install_new_scroll_tree_and_iframes(
         &mut self,
         new_scroll_tree: ScrollTree,
-        iframes: FxHashMap<WebRenderPipelineId, (ScrollTreeNodeId, LayoutRect)>,
+        iframes: IFrameMap,
     ) {
         let old_scroll_offsets = self.scroll_tree.scroll_offsets();
         self.scroll_tree = new_scroll_tree;

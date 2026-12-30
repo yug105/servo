@@ -995,6 +995,9 @@ impl PaintTimingInfo {
     }
 }
 
+/// A missing key means the list predates the pipeline. `None` means no iframe box.
+pub type IFrameMap = FxHashMap<PipelineId, Option<(ScrollTreeNodeId, LayoutRect)>>;
+
 /// A data structure which stores `Paint`-side information about
 /// display lists sent to `Paint`.
 #[derive(Clone, Debug, Deserialize, MallocSizeOf, Serialize)]
@@ -1002,10 +1005,8 @@ pub struct PaintDisplayListInfo {
     /// The WebRender [PipelineId] of this display list.
     pub pipeline_id: PipelineId,
 
-    /// A map of `<iframe>` [`PipelineId`]s to their rectangle and containing [`ScrollTreeNodeId`].
-    /// This can be used to translate from coordinates within an `<iframe>` to root WebView
-    /// coordinates.
-    pub iframes: FxHashMap<PipelineId, (ScrollTreeNodeId, LayoutRect)>,
+    /// Iframe bounds and spatial nodes used to map child viewports into this display list.
+    pub iframes: IFrameMap,
 
     /// The [`ViewportDetails`] that describe the viewport in the script/layout thread at
     /// the time this display list was created.
