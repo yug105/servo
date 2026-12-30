@@ -764,6 +764,9 @@ impl HTMLIFrameElement {
 
         self.pipeline_id.set(Some(new_pipeline_id));
 
+        // Paint needs the new pipeline ID even when display:none prevents layout.
+        self.owner_window().layout().set_needs_new_display_list();
+
         // Only terminate the load blocker if the pipeline id was updated due to a traversal.
         // The load blocker will be terminated for a navigation in iframe_load_event_steps.
         if reason == UpdatePipelineIdReason::Traversal {
