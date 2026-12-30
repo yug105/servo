@@ -1542,6 +1542,13 @@ where
             EmbedderToConstellationMessage::SetWebViewHidden(webview_id, hidden) => {
                 self.set_webview_hidden(webview_id, hidden);
             },
+            EmbedderToConstellationMessage::SetViewportIntersection(id, rect) => {
+                self.send_message_to_pipeline(
+                    id,
+                    ScriptThreadMessage::SetViewportIntersection(id, rect),
+                    "Got viewport intersection after closure",
+                );
+            },
             EmbedderToConstellationMessage::SetScrollStates(pipeline_id, scroll_states) => {
                 self.handle_set_scroll_states(pipeline_id, scroll_states)
             },

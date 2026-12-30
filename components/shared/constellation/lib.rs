@@ -42,7 +42,7 @@ use servo_url::{ImmutableOrigin, ServoUrl};
 pub use sharedworker::*;
 pub use structured_data::*;
 use strum::IntoStaticStr;
-use webrender_api::units::LayoutVector2D;
+use webrender_api::units::{LayoutRect, LayoutVector2D};
 use webrender_api::{ExternalScrollId, ImageKey};
 
 /// Messages to the Constellation from the embedding layer, whether from `ServoRenderer` or
@@ -101,6 +101,8 @@ pub enum EmbedderToConstellationMessage {
     /// The Servo renderer scrolled and is updating the scroll states of the nodes in the
     /// given pipeline via the constellation.
     SetScrollStates(PipelineId, ScrollStateUpdate),
+    /// Portion of a nested viewport visible through its ancestors, in child CSS pixels.
+    SetViewportIntersection(PipelineId, Option<LayoutRect>),
     /// Notify the constellation that a particular paint metric event has happened for the given pipeline.
     PaintMetric(PipelineId, PaintMetricEvent),
     /// Evaluate a JavaScript string in the context of a `WebView`. When execution is complete or an
