@@ -562,6 +562,7 @@ impl IntersectionObserver {
                     element.upcast::<Node>().border_box_without_reflow()?
                 }
             },
+            // Both implicit roots and explicit Document roots use the document viewport.
             ElementOrDocument::Document(document) => {
                 // > If the intersection root is a document, it’s the size of the document's viewport
                 // > (note that this processing step can only be reached if the document is fully active).
@@ -780,18 +781,24 @@ impl IntersectionObserver {
         )
     }
 
-    /// Step 2.2.1-2.2.21 of <https://w3c.github.io/IntersectionObserver/#update-intersection-observations-algo>
+    /// Step 2.1-2.2.21 of <https://w3c.github.io/IntersectionObserver/#update-intersection-observations-algo>
     pub(crate) fn update_intersection_observations_steps(
         &self,
         cx: &mut JSContext,
         document: &Document,
         time: CrossProcessInstant,
     ) {
+        // Step 1
+        // > Let rootBounds be observer’s root intersection rectangle.
         let mut root = self.GetRoot().map(|node| ConcreteRoot::Local {
             bounds: self.root_intersection_rectangle(&node, true),
             node,
             same_origin: true,
         });
+
+        // Step 2
+        // > For each target in observer’s internal [[ObservationTargets]] slot,
+        // > processed in the same order that observe() was called on each target:
         for target in &*self.observation_targets.borrow() {
             // Step 1
             // > Let registration be the IntersectionObserverRegistration record in target’s internal
@@ -806,6 +813,7 @@ impl IntersectionObserver {
                 return;
             }
 
+            // The implicit root's clip and reported bounds depend on the target's frame and origin.
             if self.root.is_none() {
                 root = self.concrete_implicit_root(target);
             }
@@ -1207,7 +1215,8 @@ struct IntersectionObservationOutput {
     pub(crate) intersection_ratio: f64,
     pub(crate) is_visible: bool,
 
-    /// Cross-origin targets must not expose the root bounds, even on skipped observations.
+    /// Skipped observations report a zero rectangle for same-origin targets.
+    /// Cross-origin targets never expose the root bounds.
     pub(crate) root_bounds: Option<Rect<Au, CSSPixel>>,
 }
 
