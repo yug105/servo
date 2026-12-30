@@ -788,7 +788,7 @@ impl IntersectionObserver {
         document: &Document,
         time: CrossProcessInstant,
     ) {
-        // Step 1
+        // Step 2.1
         // > Let rootBounds be observer’s root intersection rectangle.
         let mut root = self.GetRoot().map(|node| ConcreteRoot::Local {
             bounds: self.root_intersection_rectangle(&node, true),
@@ -796,7 +796,7 @@ impl IntersectionObserver {
             same_origin: true,
         });
 
-        // Step 2
+        // Step 2.2
         // > For each target in observer’s internal [[ObservationTargets]] slot,
         // > processed in the same order that observe() was called on each target:
         for target in &*self.observation_targets.borrow() {
