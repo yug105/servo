@@ -1176,7 +1176,12 @@ impl LayoutThread {
             if self.build_stacking_context_tree_for_reflow(&reflow_request) {
                 reflow_phases_run.insert(ReflowPhasesRun::BuiltStackingContextTree);
             }
-            if self.build_display_list(&reflow_request, &image_resolver, &mut reflow_statistics) {
+            if self.build_display_list(
+                document,
+                &reflow_request,
+                &image_resolver,
+                &mut reflow_statistics,
+            ) {
                 reflow_phases_run.insert(ReflowPhasesRun::BuiltDisplayList);
             }
             if self.handle_update_scroll_node_request(&reflow_request) {
@@ -1651,6 +1656,7 @@ impl LayoutThread {
     #[servo_tracing::instrument(name = "Display List Construction", skip_all)]
     fn build_display_list(
         &self,
+        document: ServoDangerousStyleDocument<'_>,
         reflow_request: &ReflowRequest,
         image_resolver: &Arc<ImageResolver>,
         reflow_statistics: &mut ReflowStatistics,
@@ -1693,6 +1699,13 @@ impl LayoutThread {
                 paint_timing_handler.as_mut().unwrap()
             },
         };
+
+        // Frames with display:none never reach visit_iframe.
+        let iframes = &mut stacking_context_tree.paint_info.iframes;
+        iframes.clear();
+        for id in document.iframe_pipeline_ids() {
+            iframes.insert(id.into(), None);
+        }
 
         let built_display_list = DisplayListBuilder::build(
             stacking_context_tree,

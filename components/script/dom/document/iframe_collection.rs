@@ -16,7 +16,7 @@ use servo_constellation_traits::{IFrameSizeMsg, ScriptToConstellationMessage, Wi
 
 use crate::dom::NodeTraits;
 use crate::dom::bindings::inheritance::Castable;
-use crate::dom::bindings::root::{Dom, DomRoot};
+use crate::dom::bindings::root::{Dom, DomRoot, LayoutDom};
 use crate::dom::html::htmliframeelement::HTMLIFrameElement;
 use crate::dom::iterators::ShadowIncluding;
 use crate::dom::node::Node;
@@ -113,6 +113,12 @@ impl IFrameCollection {
             .iter()
             .filter_map(|iframe| iframe.browsing_context_id())
             .nth(index)
+    }
+
+    #[expect(unsafe_code)]
+    pub(crate) fn elements_for_layout(&self) -> &[LayoutDom<'_, HTMLIFrameElement>] {
+        // SAFETY: Script cannot mutate the collection or run GC during layout.
+        unsafe { LayoutDom::to_layout_slice(self.iframes_in_insertion_order.borrow_for_layout()) }
     }
 
     /// Get a count of the iframes in this [`IframeCollection`] that have active browsing

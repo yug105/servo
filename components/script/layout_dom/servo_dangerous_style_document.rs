@@ -7,6 +7,7 @@
 use encoding_rs::Encoding;
 use layout_api::DangerousStyleElement;
 use selectors::matching::QuirksMode;
+use servo_base::id::PipelineId;
 use style::dom::{TDocument, TNode};
 use style::shared_lock::{
     SharedRwLock as StyleSharedRwLock, SharedRwLockReadGuard as StyleSharedRwLockReadGuard,
@@ -76,6 +77,16 @@ impl<'dom> ::style::dom::TDocument for ServoDangerousStyleDocument<'dom> {
 }
 
 impl<'dom> ServoDangerousStyleDocument<'dom> {
+    /// Active iframe pipelines, including frames that generate no layout box.
+    pub fn iframe_pipeline_ids(&self) -> impl Iterator<Item = PipelineId> + '_ {
+        self.document
+            .unsafe_get()
+            .iframes()
+            .elements_for_layout()
+            .iter()
+            .filter_map(|iframe| iframe.pipeline_id())
+    }
+
     /// Get the root node for this [`ServoDangerousStyleDocument`].
     pub fn root_element(&self) -> Option<ServoLayoutElement<'dom>> {
         self.as_node()
